@@ -2,6 +2,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const appWindow = getCurrentWindow();
+defineEmits(["toggleSettings"]);
 </script>
 
 <template>
@@ -11,6 +12,7 @@ const appWindow = getCurrentWindow();
       <span class="window-title" data-tauri-drag-region>MOSEEQI PLAYER</span>
     </div>
     <div class="window-actions">
+      <button class="window-btn settings" title="Settings" @click="$emit('toggleSettings')">⚙</button>
       <button class="window-btn" @click="appWindow.minimize()">_</button>
       <button class="window-btn close" @click="appWindow.close()">×</button>
     </div>
@@ -23,7 +25,7 @@ const appWindow = getCurrentWindow();
   justify-content: space-between;
   align-items: center;
   padding: 10px 12px;
-  background: linear-gradient(90deg, #0ff0fc, #ff4db8);
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
   color: #120417;
   border-bottom: 3px solid #160b26;
   font-weight: bold;
@@ -56,7 +58,7 @@ const appWindow = getCurrentWindow();
 
 .window-btn {
   border: 2px solid #160b26;
-  background: #ffe762;
+  background: var(--accent);
   color: #160b26;
   min-width: 28px;
   height: 24px;
@@ -67,5 +69,14 @@ const appWindow = getCurrentWindow();
 
 .window-btn.close {
   background: #ff667e;
+}
+
+.window-btn.settings {
+  background: var(--primary);
+  font-size: 14px;
+}
+
+.window-btn:hover {
+  filter: brightness(1.15);
 }
 </style>

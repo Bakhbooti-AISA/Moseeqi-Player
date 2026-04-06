@@ -99,6 +99,30 @@ watch(isEditingTime, async (isEditing) => {
     />
   </div>
 
+  <div class="precision-row" v-if="hasTrack">
+    <label class="micro-label">NUDGE / PRECISION</label>
+    <div class="precision-shell">
+      <div class="precision-ticks" :style="{ transform: `translateX(${-(currentTime * 100) % 40}px)` }"></div>
+      <input
+        class="precision-slider"
+        type="range"
+        :min="Math.max(0, currentTime - 30)"
+        :max="Math.min(duration, currentTime + 30)"
+        :value="currentTime"
+        step="0.01"
+        @input="(e) => emit('seek', Number((e.target as HTMLInputElement).value))"
+      />
+    </div>
+    <div class="precision-labels">
+      <span>-30s</span>
+      <span>-15s</span>
+      <span>0</span>
+      <span>+15s</span>
+      <span>+30s</span>
+    </div>
+  </div>
+
+
   <div class="button-row">
     <button class="action-btn" @click="emit('skip', -10)" :disabled="!hasTrack"><< REW</button>
     <button class="action-btn play" @click="emit('togglePlay')" :disabled="!hasTrack">
@@ -127,12 +151,12 @@ watch(isEditingTime, async (isEditing) => {
   margin-top: 12px;
   margin-bottom: 12px;
   padding: 4px 8px;
-  background: #ff3dbb;
+  background: var(--secondary);
   color: #19051b;
   font-weight: 800;
   font-size: 12px;
   letter-spacing: 0.08em;
-  border: 2px solid #ffd95a;
+  border: 2px solid var(--accent);
   box-shadow: 2px 2px 0 #19051b;
 }
 
@@ -190,7 +214,7 @@ watch(isEditingTime, async (isEditing) => {
   left: 0;
   top: 0;
   bottom: 0;
-  background: linear-gradient(90deg, #00f7ff, #ff4db8 70%, #ffe762);
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
   box-shadow: 0 0 18px rgba(255, 61, 187, 0.25);
 }
 
@@ -275,13 +299,13 @@ watch(isEditingTime, async (isEditing) => {
   width: 100%;
   appearance: none;
   height: 14px;
-  border: 2px solid #66f7ff;
+  border: 2px solid var(--primary);
   background: #0b0d13;
 }
 
 .volume-slider::-webkit-slider-runnable-track {
   height: 10px;
-  background: linear-gradient(90deg, #00f7ff, #ff4db8);
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
 }
 
 .volume-slider::-webkit-slider-thumb {
@@ -290,6 +314,69 @@ watch(isEditingTime, async (isEditing) => {
   height: 22px;
   margin-top: -6px;
   border: 2px solid #19051b;
-  background: #ffe762;
+  background: var(--accent);
+}
+
+.precision-row {
+  margin-top: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.precision-shell {
+  height: 14px;
+  border: 1px solid #ff3dbb;
+  background: #08090d;
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.precision-ticks {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40px;
+  right: -40px;
+  background-image: linear-gradient(90deg, rgba(102, 247, 255, 0.15) 1px, transparent 1px);
+  background-size: 20px 100%;
+  pointer-events: none;
+}
+
+.precision-slider {
+  width: 100%;
+  appearance: none;
+  background: transparent;
+  cursor: crosshair;
+  height: 100%;
+  margin: 0;
+  z-index: 2;
+}
+
+.precision-slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background: rgba(255, 61, 187, 0.4);
+}
+
+.precision-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 2px;
+  height: 12px;
+  margin-top: -6px;
+  background: #ffffff;
+  box-shadow: 0 0 8px #66f7ff;
+}
+
+.precision-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.precision-labels span {
+  font-size: 8px;
+  color: rgba(142, 252, 255, 0.6);
+  font-family: "Courier New", monospace;
 }
 </style>

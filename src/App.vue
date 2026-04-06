@@ -2,17 +2,18 @@
 import { onBeforeUnmount, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import type { ResolvedTrack } from "./types";
+import type { ResolvedTrack, Playlist } from "./types";
+import { onMounted } from "vue";
 
 // Components
 import TitleBar from "./components/TitleBar.vue";
 import UrlResolver from "./components/UrlResolver.vue";
 import ArtFrame from "./components/ArtFrame.vue";
 import PlayerControls from "./components/PlayerControls.vue";
+import SettingsOverlay from "./components/SettingsOverlay.vue";
 
 const appWindow = getCurrentWindow();
 const playerRef = ref<HTMLElement | null>(null);
-const resolverRef = ref<any>(null);
 
 // Audio State
 const loading = ref(false);
@@ -23,6 +24,86 @@ const isPlaying = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
 const volume = ref(0.8);
+const showSettings = ref(false);
+const currentTheme = ref("cyberpunk");
+
+const themes = [
+  { id: "cyberpunk", name: "CYBERPUNK", primary: "#66f7ff", secondary: "#ff3dbb", accent: "#ffe762" },
+  { id: "midnight", name: "MID-OCEAN", primary: "#8efcff", secondary: "#4d5bff", accent: "#ffffff" },
+  { id: "nuclear", name: "NUCLEAR", primary: "#00ff88", secondary: "#9d00ff", accent: "#ffff00" },
+  { id: "blood", name: "BLOOD MOON", primary: "#ff4d4d", secondary: "#8f0000", accent: "#ffcfcf" },
+];
+
+function setTheme(id: string) {
+  currentTheme.value = id;
+}
+
+// Playlists
+const playlists = ref<Playlist[]>([]);
+const activePlaylist = ref<Playlist | null>(null);
+const currentQueueIndex = ref(-1);
+
+onMounted(() => {
+  const savedPlaylists = localStorage.getItem("moseeqi_playlists");
+  if (savedPlaylists) {
+    playlists.value = JSON.parse(savedPlaylists);
+  }
+});
+
+function savePlaylists() {
+  localStorage.setItem("moseeqi_playlists", JSON.stringify(playlists.value));
+}
+
+function createPlaylist() {
+  const name = prompt("Playlist Name:", "New Playlist");
+  if (!name) return;
+  const pl: Playlist = { id: crypto.randomUUID(), name, urls: [] };
+  playlists.value.push(pl);
+  savePlaylists();
+}
+
+function removeTrackFromPlaylist(pId: string, index: number) {
+  const p = playlists.value.find((pl) => pl.id === pId);
+  if (p) {
+    p.urls.splice(index, 1);
+    savePlaylists();
+  }
+}
+
+function deletePlaylist(id: string) {
+  playlists.value = playlists.value.filter((p) => p.id !== id);
+  if (activePlaylist.value?.id === id) activePlaylist.value = null;
+  savePlaylists();
+}
+
+function addToPlaylist(pId: string, url: string) {
+  const p = playlists.value.find((pl) => pl.id === pId);
+  if (p && !p.urls.includes(url)) {
+    p.urls.push(url);
+    savePlaylists();
+  }
+}
+
+async function playPlaylist(p: Playlist, index: number = 0) {
+  activePlaylist.value = p;
+  currentQueueIndex.value = index;
+  if (p.urls[index]) {
+    await handleResolve(p.urls[index]);
+    isPlaying.value = true;
+    if (audioRef.value) audioRef.value.play();
+  }
+}
+
+async function playNext() {
+  if (!activePlaylist.value) return;
+  const nextIdx = currentQueueIndex.value + 1;
+  if (nextIdx < activePlaylist.value.urls.length) {
+    await playPlaylist(activePlaylist.value, nextIdx);
+  } else {
+    activePlaylist.value = null;
+    currentQueueIndex.value = -1;
+  }
+}
 
 const hasTrack = () => !!currentTrack.value?.audioUrl;
 
@@ -106,8 +187,24 @@ function skip(seconds: number) {
 </script>
 
 <template>
-  <div class="player-window" ref="playerRef">
-    <TitleBar />
+  <div :class="['player-window', `theme-${currentTheme}`]" ref="playerRef">
+    <TitleBar @toggleSettings="showSettings = !showSettings" />
+
+    <SettingsOverlay
+      :show="showSettings"
+      :themes="themes"
+      :currentTheme="currentTheme"
+      :playlists="playlists"
+      :activePlaylistId="activePlaylist?.id"
+      :currentTrack="currentTrack"
+      @close="showSettings = false"
+      @setTheme="setTheme"
+      @createPlaylist="createPlaylist"
+      @deletePlaylist="deletePlaylist"
+      @addToPlaylist="addToPlaylist"
+      @playPlaylist="playPlaylist"
+      @removeTrack="removeTrackFromPlaylist"
+    />
 
     <div class="left-panel panel">
       <UrlResolver ref="resolverRef" :loading="loading" :error="error" @resolve="handleResolve" />
@@ -141,12 +238,44 @@ function skip(seconds: number) {
       @loadedmetadata="duration = audioRef?.duration || currentTrack?.lengthSeconds || 0"
       @play="isPlaying = true"
       @pause="isPlaying = false"
-      @ended="isPlaying = false"
+      @ended="playNext"
     />
   </div>
 </template>
 
 <style scoped>
+:global(:root) {
+  --primary: #66f7ff;
+  --secondary: #ff3dbb;
+  --accent: #ffe762;
+  --bg-dark: #120a1f;
+  --bg-gradient: linear-gradient(180deg, rgba(18, 10, 31, 1), rgba(9, 9, 17, 1));
+}
+
+.theme-midnight {
+  --primary: #8efcff;
+  --secondary: #4d5bff;
+  --accent: #ffffff;
+  --bg-dark: #0a0b1f;
+  --bg-gradient: linear-gradient(180deg, #0a0b2e, #04050d);
+}
+
+.theme-nuclear {
+  --primary: #00ff88;
+  --secondary: #9d00ff;
+  --accent: #ffff00;
+  --bg-dark: #0d1a10;
+  --bg-gradient: linear-gradient(180deg, #0d1a10, #040d06);
+}
+
+.theme-blood {
+  --primary: #ff4d4d;
+  --secondary: #8f0000;
+  --accent: #ffcfcf;
+  --bg-dark: #1a0d0d;
+  --bg-gradient: linear-gradient(180deg, #2e0a0a, #0d0404);
+}
+
 :global(*) {
   box-sizing: border-box;
 }
@@ -172,7 +301,7 @@ function skip(seconds: number) {
   background: rgba(18, 10, 31, 1);
 }
 :global(::-webkit-scrollbar-thumb) {
-  background: #ff3dbb;
+  background: var(--secondary);
   border: 2px solid #120b22;
 }
 :global(::-webkit-scrollbar-thumb:hover) {
@@ -181,9 +310,9 @@ function skip(seconds: number) {
 
 .player-window {
   width: 100%;
-  border: 2px solid #66f7ff;
-  background: linear-gradient(180deg, rgba(18, 10, 31, 1), rgba(9, 9, 17, 1));
-  box-shadow: 0 0 0 2px #ff3dbb;
+  border: 2px solid var(--primary);
+  background: var(--bg-gradient);
+  box-shadow: 0 0 0 2px var(--secondary);
   position: relative;
 }
 
@@ -203,13 +332,13 @@ function skip(seconds: number) {
 .meta-box {
   margin-top: 14px;
   padding: 12px;
-  border: 2px dashed #ff4db8;
+  border: 2px dashed var(--secondary);
   background: rgba(255, 255, 255, 0.02);
 }
 
 .track-title {
   margin: 0;
-  color: #fff5a8;
+  color: var(--accent);
   font-size: clamp(24px, 3vw, 34px);
   line-height: 1.05;
   text-shadow: 0 0 10px rgba(255, 230, 98, 0.18), 2px 2px 0 rgba(0, 0, 0, 0.35);

@@ -10,3 +10,8 @@ export type ResolvedTrack = {
   container: string | null;
   originalUrl: string;
 };
+export type Playlist = {
+  id: string;
+  name: string;
+  urls: string[];
+};
